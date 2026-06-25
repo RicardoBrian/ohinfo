@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OhInfo — 홈</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .topbar-right { display: flex; align-items: center; gap: 12px; }
+
+    main {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 48px 24px 80px;
+    }
+
+    .greeting {
+      margin-bottom: 40px;
+    }
+    .greeting h2 {
+      font-size: 1.75rem;
+      font-weight: 800;
+      line-height: 1.3;
+    }
+    .greeting h2 span {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+    .greeting p {
+      color: var(--text-sub);
+      margin-top: 6px;
+      font-size: .9rem;
+    }
+
+    .section-title {
+      font-size: .78rem;
+      font-weight: 700;
+      color: var(--text-sub);
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+    }
+
+    .apps-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 18px;
+    }
+
+    .app-card {
+      background: var(--glass-strong);
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-sm);
+      padding: 32px 24px 28px;
+      text-decoration: none;
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 12px;
+      transition: transform .18s, box-shadow .18s;
+      cursor: pointer;
+    }
+    .app-card:hover {
+      transform: translateY(-4px);
+      box-shadow: var(--shadow);
+    }
+
+    .app-icon {
+      font-size: 2.2rem;
+      width: 58px; height: 58px;
+      display: flex; align-items: center; justify-content: center;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      border-radius: 16px;
+      box-shadow: 0 4px 14px rgba(42,92,230,.28);
+    }
+
+    .app-name { font-size: 1.05rem; font-weight: 700; }
+    .app-desc { font-size: .82rem; color: var(--text-sub); line-height: 1.4; }
+
+    .empty-state {
+      text-align: center;
+      padding: 60px 24px;
+      color: var(--text-sub);
+    }
+    .empty-state p { font-size: 1.05rem; margin-top: 12px; }
+
+    .skeleton {
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      height: 160px;
+      animation: pulse 1.4s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%,100% { opacity: 1; }
+      50% { opacity: .5; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a href="home.html" class="topbar-logo">OhInfo</a>
+    <div class="topbar-right">
+      <span class="topbar-info" id="user-info"></span>
+      <button class="btn btn-ghost" style="padding:8px 16px;font-size:.85rem;" onclick="logout()">로그아웃</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="greeting">
+      <h2><span id="greeting-name"></span>님, 반갑습니다 👋</h2>
+      <p id="greeting-class"></p>
+    </div>
+
+    <div class="section-title">앱 목록</div>
+    <div class="apps-grid" id="apps-grid">
+      <div class="skeleton"></div>
+      <div class="skeleton"></div>
+      <div class="skeleton"></div>
+    </div>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+    import { getFirestore, doc, getDoc }
+      from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+
+    const raw = sessionStorage.getItem('ohinfo_student');
+    if (!raw) { location.replace('index.html'); throw 0; }
+    const student = JSON.parse(raw);
+
+    document.getElementById('greeting-name').textContent = student.name;
+    document.getElementById('greeting-class').textContent =
+      `${student.schoolName} · ${student.grade}학년 ${student.class}반 ${student.number}번`;
+    document.getElementById('user-info').textContent =
+      `${student.grade}학년 ${student.class}반 ${student.name}`;
+
+    const app = initializeApp({
+      apiKey: "AIzaSyB1SuaWwJgUY6SrCnmN8dmhG2cnVnGcl2s",
+      authDomain: "ohweb-93062.firebaseapp.com",
+      projectId: "ohweb-93062",
+      storageBucket: "ohweb-93062.firebasestorage.app",
+      messagingSenderId: "1027347539839",
+      appId: "1:1027347539839:web:b3b8e8a02986a6e4cb1c4a"
+    });
+    const db = getFirestore(app);
+
+    const APP_DEFS = [
+      { key: 'ohdlet', name: '패들릿', desc: '우리 반 게시판', icon: '📌', href: 'ohdlet.html' },
+      { key: 'submit', name: '과제 제출', desc: '과제를 제출해요',  icon: '📝', href: 'submit.html' },
+      { key: 'exam',   name: '시험',     desc: '온라인 시험',      icon: '✏️',  href: 'exam.html'   },
+      { key: 'form',   name: '설문 실습', desc: '설문 실습 활동',  icon: '📊', href: 'form.html'   },
+    ];
+
+    async function loadApps() {
+      const settingsId = `${student.schoolId}_${student.grade}-${student.class}`;
+      const snap = await getDoc(doc(db, 'appSettings', settingsId));
+      const grid = document.getElementById('apps-grid');
+      grid.innerHTML = '';
+
+      if (!snap.exists()) {
+        grid.innerHTML = '<div class="empty-state"><div style="font-size:2.5rem">📭</div><p>현재 활성화된 앱이 없습니다.</p></div>';
+        return;
+      }
+
+      const settings = snap.data();
+      const visible = APP_DEFS.filter(a => settings[a.key]);
+
+      if (!visible.length) {
+        grid.innerHTML = '<div class="empty-state"><div style="font-size:2.5rem">📭</div><p>현재 활성화된 앱이 없습니다.</p></div>';
+        return;
+      }
+
+      visible.forEach(a => {
+        const card = document.createElement('a');
+        card.className = 'app-card';
+        card.href = a.href;
+        card.innerHTML = `
+          <div class="app-icon">${a.icon}</div>
+          <div>
+            <div class="app-name">${a.name}</div>
+            <div class="app-desc">${a.desc}</div>
+          </div>`;
+        grid.appendChild(card);
+      });
+    }
+
+    window.logout = () => {
+      sessionStorage.removeItem('ohinfo_student');
+      location.replace('index.html');
+    };
+
+    loadApps();
+  </script>
+</body>
+</html>

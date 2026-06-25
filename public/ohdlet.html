@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OhInfo — 패들릿</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .topbar-right { display: flex; align-items: center; gap: 10px; }
+
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 36px 22px 100px;
+    }
+
+    .board-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 28px;
+    }
+    .board-title { font-size: 1.3rem; font-weight: 800; }
+
+    /* Masonry grid */
+    .board {
+      column-count: 4;
+      column-gap: 16px;
+    }
+    @media (max-width: 960px) { .board { column-count: 3; } }
+    @media (max-width: 640px) { .board { column-count: 2; } }
+    @media (max-width: 400px) { .board { column-count: 1; } }
+
+    .post-card {
+      break-inside: avoid;
+      margin-bottom: 16px;
+      background: var(--card-color, var(--glass-strong));
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 18px 16px 14px;
+      position: relative;
+      box-shadow: var(--shadow-sm);
+      animation: fadeIn .3s ease;
+    }
+    @keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+
+    .post-content {
+      font-size: .93rem;
+      line-height: 1.6;
+      color: var(--text);
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .post-meta {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 12px;
+      font-size: .75rem;
+      color: var(--text-sub);
+    }
+    .post-author { font-weight: 700; }
+
+    .post-delete {
+      background: none;
+      border: none;
+      cursor: pointer;
+      color: var(--text-sub);
+      font-size: .8rem;
+      padding: 2px 6px;
+      border-radius: 6px;
+      opacity: 0;
+      transition: opacity .15s, background .15s;
+    }
+    .post-card:hover .post-delete { opacity: 1; }
+    .post-delete:hover { background: rgba(220,38,38,.12); color: #dc2626; }
+
+    /* Floating compose button */
+    .fab {
+      position: fixed;
+      bottom: 28px;
+      right: 28px;
+      width: 58px; height: 58px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #fff;
+      border: none;
+      border-radius: 50%;
+      font-size: 1.6rem;
+      cursor: pointer;
+      box-shadow: 0 6px 24px rgba(42,92,230,.4);
+      display: flex; align-items: center; justify-content: center;
+      transition: transform .18s, box-shadow .18s;
+      z-index: 200;
+    }
+    .fab:hover { transform: scale(1.08); box-shadow: 0 8px 28px rgba(42,92,230,.5); }
+
+    /* Modal */
+    .overlay {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(10,8,30,.45);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      z-index: 300;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .overlay.open { display: flex; }
+
+    .modal {
+      background: var(--glass-strong);
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 32px 28px;
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .modal h3 { font-size: 1.1rem; font-weight: 800; }
+
+    textarea { resize: none; min-height: 130px; font-size: .95rem; }
+
+    .color-picker {
+      display: flex; gap: 8px; flex-wrap: wrap;
+    }
+    .color-swatch {
+      width: 28px; height: 28px;
+      border-radius: 50%;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform .15s, border-color .15s;
+    }
+    .color-swatch.selected { border-color: var(--accent); transform: scale(1.2); }
+
+    .modal-actions { display: flex; gap: 10px; justify-content: flex-end; }
+
+    .empty-board {
+      text-align: center;
+      padding: 80px 24px;
+      color: var(--text-sub);
+    }
+    .empty-board .icon { font-size: 3rem; margin-bottom: 12px; }
+    .empty-board p { font-size: 1rem; }
+
+    .skeleton-card {
+      height: 100px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      margin-bottom: 16px;
+      animation: pulse 1.4s ease-in-out infinite;
+    }
+    @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a href="home.html" class="topbar-logo">OhInfo</a>
+    <div class="topbar-right">
+      <span class="topbar-info" id="class-label"></span>
+      <a href="home.html" class="btn btn-ghost" style="padding:8px 14px;font-size:.85rem;">← 홈</a>
+    </div>
+  </header>
+
+  <main>
+    <div class="board-header">
+      <div class="board-title" id="board-title">패들릿</div>
+      <div style="font-size:.85rem;color:var(--text-sub)" id="post-count"></div>
+    </div>
+    <div class="board" id="board">
+      <div class="skeleton-card"></div>
+      <div class="skeleton-card" style="height:140px"></div>
+      <div class="skeleton-card" style="height:80px"></div>
+      <div class="skeleton-card"></div>
+    </div>
+  </main>
+
+  <button class="fab" onclick="openModal()" title="새 글 작성">＋</button>
+
+  <!-- Compose Modal -->
+  <div class="overlay" id="overlay" onclick="overlayClick(event)">
+    <div class="modal">
+      <h3>📌 새 게시물 작성</h3>
+      <div class="field">
+        <label>내용</label>
+        <textarea id="post-content" placeholder="자유롭게 적어보세요..." maxlength="500"></textarea>
+      </div>
+      <div class="field">
+        <label>카드 색상</label>
+        <div class="color-picker" id="color-picker"></div>
+      </div>
+      <div id="modal-msg"></div>
+      <div class="modal-actions">
+        <button class="btn btn-ghost" style="padding:10px 20px" onclick="closeModal()">취소</button>
+        <button class="btn" style="padding:10px 24px" id="submit-btn" onclick="submitPost()">게시하기</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+    import { getFirestore, collection, addDoc, deleteDoc, doc, query, where, orderBy, onSnapshot, serverTimestamp }
+      from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+
+    const raw = sessionStorage.getItem('ohinfo_student');
+    if (!raw) { location.replace('index.html'); throw 0; }
+    const student = JSON.parse(raw);
+
+    document.getElementById('class-label').textContent =
+      `${student.grade}학년 ${student.class}반 ${student.name}`;
+    document.getElementById('board-title').textContent =
+      `${student.grade}학년 ${student.class}반 패들릿`;
+
+    const app = initializeApp({
+      apiKey: "AIzaSyB1SuaWwJgUY6SrCnmN8dmhG2cnVnGcl2s",
+      authDomain: "ohweb-93062.firebaseapp.com",
+      projectId: "ohweb-93062",
+      storageBucket: "ohweb-93062.firebasestorage.app",
+      messagingSenderId: "1027347539839",
+      appId: "1:1027347539839:web:b3b8e8a02986a6e4cb1c4a"
+    });
+    const db = getFirestore(app);
+
+    const CARD_COLORS = [
+      { label: '기본',    bg: null,                   dark: null },
+      { label: '파랑',    bg: 'rgba(191,219,254,.55)', dark: 'rgba(30,64,175,.35)' },
+      { label: '보라',    bg: 'rgba(221,214,254,.55)', dark: 'rgba(109,40,217,.35)' },
+      { label: '분홍',    bg: 'rgba(252,207,232,.55)', dark: 'rgba(190,24,93,.3)'  },
+      { label: '녹색',    bg: 'rgba(187,247,208,.55)', dark: 'rgba(21,128,61,.3)'  },
+      { label: '노랑',    bg: 'rgba(254,240,138,.55)', dark: 'rgba(161,98,7,.3)'   },
+      { label: '오렌지',  bg: 'rgba(254,215,170,.55)', dark: 'rgba(194,65,12,.3)'  },
+    ];
+
+    let selectedColor = 0;
+
+    // Build color swatches
+    const picker = document.getElementById('color-picker');
+    CARD_COLORS.forEach((c, i) => {
+      const swatch = document.createElement('button');
+      swatch.className = 'color-swatch' + (i === 0 ? ' selected' : '');
+      swatch.style.background = c.bg || 'linear-gradient(135deg,#b8caff,#d4c5f9)';
+      swatch.title = c.label;
+      swatch.onclick = () => {
+        document.querySelectorAll('.color-swatch').forEach(s => s.classList.remove('selected'));
+        swatch.classList.add('selected');
+        selectedColor = i;
+      };
+      picker.appendChild(swatch);
+    });
+
+    // Real-time board
+    const q = query(
+      collection(db, 'ohdlet_posts'),
+      where('schoolId', '==', student.schoolId),
+      where('grade', '==', student.grade),
+      where('class', '==', student.class),
+      orderBy('timestamp', 'desc')
+    );
+
+    onSnapshot(q, snap => {
+      const board = document.getElementById('board');
+      const postCount = document.getElementById('post-count');
+      board.innerHTML = '';
+
+      if (snap.empty) {
+        board.innerHTML = `<div class="empty-board" style="column-span:all"><div class="icon">📌</div><p>아직 게시물이 없어요.<br>첫 번째 게시물을 작성해 보세요!</p></div>`;
+        postCount.textContent = '';
+        return;
+      }
+
+      postCount.textContent = `게시물 ${snap.size}개`;
+      snap.forEach(d => renderCard(board, d.id, d.data()));
+    });
+
+    function renderCard(board, id, data) {
+      const isDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const colorObj = CARD_COLORS[data.colorIdx ?? 0];
+      const bg = isDark ? (colorObj?.dark || null) : (colorObj?.bg || null);
+
+      const card = document.createElement('div');
+      card.className = 'post-card';
+      if (bg) card.style.setProperty('--card-color', bg);
+
+      const ts = data.timestamp?.toDate?.();
+      const timeStr = ts ? ts.toLocaleDateString('ko-KR', { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }) : '';
+      const isOwn = data.number === student.number;
+
+      card.innerHTML = `
+        <div class="post-content">${escapeHtml(data.content)}</div>
+        <div class="post-meta">
+          <span class="post-author">${escapeHtml(data.author)} · ${data.number}번</span>
+          <span>${timeStr}</span>
+          ${isOwn ? `<button class="post-delete" onclick="deletePost('${id}')" title="삭제">✕</button>` : ''}
+        </div>`;
+      board.appendChild(card);
+    }
+
+    window.openModal = () => {
+      document.getElementById('overlay').classList.add('open');
+      document.getElementById('post-content').focus();
+    };
+    window.closeModal = () => {
+      document.getElementById('overlay').classList.remove('open');
+      document.getElementById('post-content').value = '';
+      document.getElementById('modal-msg').innerHTML = '';
+    };
+    window.overlayClick = (e) => { if (e.target === e.currentTarget) closeModal(); };
+
+    window.submitPost = async () => {
+      const content = document.getElementById('post-content').value.trim();
+      const msgEl = document.getElementById('modal-msg');
+      if (!content) return msgEl.innerHTML = '<div class="msg error">내용을 입력해 주세요.</div>';
+
+      const btn = document.getElementById('submit-btn');
+      btn.disabled = true;
+      try {
+        await addDoc(collection(db, 'ohdlet_posts'), {
+          schoolId: student.schoolId,
+          grade: student.grade,
+          class: student.class,
+          author: student.name,
+          number: student.number,
+          content,
+          colorIdx: selectedColor,
+          timestamp: serverTimestamp()
+        });
+        closeModal();
+      } catch(e) {
+        msgEl.innerHTML = '<div class="msg error">게시에 실패했습니다.</div>';
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    window.deletePost = async (id) => {
+      if (!confirm('게시물을 삭제할까요?')) return;
+      try { await deleteDoc(doc(db, 'ohdlet_posts', id)); }
+      catch(e) { alert('삭제에 실패했습니다.'); }
+    };
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+  </script>
+</body>
+</html>

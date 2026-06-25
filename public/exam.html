@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OhInfo — 시험</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <a href="home.html" class="topbar-logo">OhInfo</a>
+    <a href="home.html" class="btn btn-ghost" style="padding:8px 14px;font-size:.85rem;">← 홈</a>
+  </header>
+  <div class="coming-wrap">
+    <div class="coming-icon">✏️</div>
+    <div class="coming-title">시험</div>
+    <div class="coming-sub">이 기능은 준비 중입니다.<br>곧 만나요!</div>
+    <a href="home.html" class="btn" style="margin-top:8px">홈으로 돌아가기</a>
+  </div>
+  <script>
+    if (!sessionStorage.getItem('ohinfo_student')) location.replace('index.html');
+  </script>
+</body>
+</html>

@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OhInfo — 로그인</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    body { display: flex; align-items: center; justify-content: center; padding: 24px; }
+
+    .card {
+      background: var(--glass-strong);
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 44px 40px;
+      width: 100%;
+      max-width: 448px;
+    }
+    @media (max-width: 480px) { .card { padding: 32px 22px; } }
+
+    .logo { text-align: center; margin-bottom: 32px; }
+    .logo h1 {
+      font-size: 2.2rem; font-weight: 800;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+    }
+    .logo p { color: var(--text-sub); font-size: .84rem; margin-top: 5px; }
+
+    .tabs {
+      display: flex; gap: 4px;
+      background: var(--glass);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 4px;
+      margin-bottom: 28px;
+    }
+    .tab {
+      flex: 1; padding: 10px 8px;
+      border: none; background: transparent;
+      border-radius: 10px;
+      font-family: inherit; font-size: .9rem; font-weight: 600;
+      color: var(--text-sub); cursor: pointer;
+      transition: all .18s;
+    }
+    .tab.active {
+      background: var(--glass-strong);
+      color: var(--accent);
+      box-shadow: 0 2px 10px rgba(42,92,230,.13);
+    }
+
+    .panel { display: none; flex-direction: column; gap: 14px; }
+    .panel.active { display: flex; }
+
+    .step { display: none; flex-direction: column; gap: 14px; }
+    .step.active { display: flex; }
+
+    .msg-wrap { min-height: 0; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo">
+      <h1>OhInfo</h1>
+      <p>오정정보고등학교 학생 플랫폼</p>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active" id="tab-login" onclick="switchTab('login')">로그인</button>
+      <button class="tab" id="tab-signup" onclick="switchTab('signup')">회원가입</button>
+    </div>
+
+    <!-- ── LOGIN ── -->
+    <div class="panel active" id="panel-login">
+      <div class="field">
+        <label>학교</label>
+        <select id="login-school"><option value="">학교를 선택하세요</option></select>
+      </div>
+      <div class="row row-3">
+        <div class="field">
+          <label>학년</label>
+          <input type="number" id="login-grade" placeholder="학년" min="1" max="3">
+        </div>
+        <div class="field">
+          <label>반</label>
+          <input type="number" id="login-class" placeholder="반" min="1" max="20">
+        </div>
+        <div class="field">
+          <label>번호</label>
+          <input type="number" id="login-number" placeholder="번호" min="1" max="50">
+        </div>
+      </div>
+      <div class="field">
+        <label>비밀번호</label>
+        <input type="password" id="login-password" placeholder="비밀번호"
+               onkeydown="if(event.key==='Enter') doLogin()">
+      </div>
+      <div class="msg-wrap" id="login-msg"></div>
+      <button class="btn btn-full" id="login-btn" onclick="doLogin()">로그인</button>
+    </div>
+
+    <!-- ── SIGNUP ── -->
+    <div class="panel" id="panel-signup">
+      <!-- Step 1: identity verify -->
+      <div class="step active" id="step1">
+        <div class="field">
+          <label>학교</label>
+          <select id="signup-school"><option value="">학교를 선택하세요</option></select>
+        </div>
+        <div class="row row-3">
+          <div class="field">
+            <label>학년</label>
+            <input type="number" id="signup-grade" placeholder="학년" min="1" max="3">
+          </div>
+          <div class="field">
+            <label>반</label>
+            <input type="number" id="signup-class" placeholder="반" min="1" max="20">
+          </div>
+          <div class="field">
+            <label>번호</label>
+            <input type="number" id="signup-number" placeholder="번호" min="1" max="50">
+          </div>
+        </div>
+        <div class="field">
+          <label>이름</label>
+          <input type="text" id="signup-name" placeholder="실명을 입력하세요">
+        </div>
+        <div class="msg-wrap" id="signup-msg1"></div>
+        <button class="btn btn-full" id="verify-btn" onclick="doVerify()">본인 확인</button>
+      </div>
+
+      <!-- Step 2: set password -->
+      <div class="step" id="step2">
+        <div class="msg info">✓ 본인 확인 완료. 사용할 비밀번호를 설정해 주세요.</div>
+        <div class="field">
+          <label>비밀번호</label>
+          <input type="password" id="new-pw" placeholder="비밀번호 (6자 이상)">
+        </div>
+        <div class="field">
+          <label>비밀번호 확인</label>
+          <input type="password" id="new-pw2" placeholder="비밀번호 재입력"
+                 onkeydown="if(event.key==='Enter') doRegister()">
+        </div>
+        <div class="msg-wrap" id="signup-msg2"></div>
+        <button class="btn btn-full" onclick="doRegister()">가입 완료</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+    import { getFirestore, collection, getDocs, doc, getDoc, updateDoc }
+      from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+
+    const app = initializeApp({
+      apiKey: "AIzaSyB1SuaWwJgUY6SrCnmN8dmhG2cnVnGcl2s",
+      authDomain: "ohweb-93062.firebaseapp.com",
+      projectId: "ohweb-93062",
+      storageBucket: "ohweb-93062.firebasestorage.app",
+      messagingSenderId: "1027347539839",
+      appId: "1:1027347539839:web:b3b8e8a02986a6e4cb1c4a"
+    });
+    const db = getFirestore(app);
+
+    let verifiedStudent = null;
+
+    async function loadSchools() {
+      const snap = await getDocs(collection(db, 'schools'));
+      const targets = ['login-school', 'signup-school'];
+      snap.forEach(d => {
+        targets.forEach(id => {
+          const opt = document.createElement('option');
+          opt.value = d.id;
+          opt.textContent = d.data().name;
+          document.getElementById(id).appendChild(opt);
+        });
+      });
+    }
+
+    window.switchTab = (tab) => {
+      ['login','signup'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('active', t === tab);
+        document.getElementById(`panel-${t}`).classList.toggle('active', t === tab);
+      });
+    };
+
+    window.doLogin = async () => {
+      const msgEl = document.getElementById('login-msg');
+      setMsg(msgEl, '', '');
+      const schoolId = document.getElementById('login-school').value;
+      const grade    = parseInt(document.getElementById('login-grade').value);
+      const cls      = parseInt(document.getElementById('login-class').value);
+      const num      = parseInt(document.getElementById('login-number').value);
+      const password = document.getElementById('login-password').value;
+
+      if (!schoolId || !grade || !cls || !num || !password)
+        return setMsg(msgEl, '모든 항목을 입력해 주세요.', 'error');
+
+      const btn = document.getElementById('login-btn');
+      btn.disabled = true;
+      try {
+        const docId = `${schoolId}_${grade}_${cls}_${num}`;
+        const snap = await getDoc(doc(db, 'students', docId));
+        if (!snap.exists()) return setMsg(msgEl, '학적 정보를 찾을 수 없습니다.', 'error');
+
+        const s = snap.data();
+        if (!s.registered) return setMsg(msgEl, '먼저 회원가입을 완료해 주세요.', 'error');
+        if (s.password !== password) return setMsg(msgEl, '비밀번호가 올바르지 않습니다.', 'error');
+
+        const schoolSnap = await getDoc(doc(db, 'schools', schoolId));
+        sessionStorage.setItem('ohinfo_student', JSON.stringify({
+          schoolId, schoolName: schoolSnap.exists() ? schoolSnap.data().name : schoolId,
+          grade, class: cls, number: num, name: s.name
+        }));
+        location.href = 'home.html';
+      } catch(e) {
+        setMsg(msgEl, '오류가 발생했습니다. 다시 시도해 주세요.', 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    window.doVerify = async () => {
+      const msgEl = document.getElementById('signup-msg1');
+      setMsg(msgEl, '', '');
+      const schoolId = document.getElementById('signup-school').value;
+      const grade    = parseInt(document.getElementById('signup-grade').value);
+      const cls      = parseInt(document.getElementById('signup-class').value);
+      const num      = parseInt(document.getElementById('signup-number').value);
+      const name     = document.getElementById('signup-name').value.trim();
+
+      if (!schoolId || !grade || !cls || !num || !name)
+        return setMsg(msgEl, '모든 항목을 입력해 주세요.', 'error');
+
+      const btn = document.getElementById('verify-btn');
+      btn.disabled = true;
+      try {
+        const docId = `${schoolId}_${grade}_${cls}_${num}`;
+        const snap = await getDoc(doc(db, 'students', docId));
+        if (!snap.exists()) return setMsg(msgEl, '학적 정보를 찾을 수 없습니다. 담당 선생님께 문의하세요.', 'error');
+
+        const s = snap.data();
+        if (s.name !== name) return setMsg(msgEl, '이름이 일치하지 않습니다.', 'error');
+        if (s.registered) return setMsg(msgEl, '이미 가입된 계정입니다. 로그인을 이용해 주세요.', 'error');
+
+        verifiedStudent = { schoolId, grade, class: cls, number: num, name, docId };
+        document.getElementById('step1').classList.remove('active');
+        document.getElementById('step2').classList.add('active');
+      } catch(e) {
+        setMsg(msgEl, '오류가 발생했습니다.', 'error');
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    window.doRegister = async () => {
+      const msgEl = document.getElementById('signup-msg2');
+      setMsg(msgEl, '', '');
+      const pw  = document.getElementById('new-pw').value;
+      const pw2 = document.getElementById('new-pw2').value;
+      if (pw.length < 6) return setMsg(msgEl, '비밀번호는 6자 이상이어야 합니다.', 'error');
+      if (pw !== pw2)    return setMsg(msgEl, '비밀번호가 일치하지 않습니다.', 'error');
+      if (!verifiedStudent) return setMsg(msgEl, '본인 확인을 먼저 완료해 주세요.', 'error');
+
+      try {
+        await updateDoc(doc(db, 'students', verifiedStudent.docId), { registered: true, password: pw });
+        const schoolSnap = await getDoc(doc(db, 'schools', verifiedStudent.schoolId));
+        sessionStorage.setItem('ohinfo_student', JSON.stringify({
+          schoolId: verifiedStudent.schoolId,
+          schoolName: schoolSnap.exists() ? schoolSnap.data().name : verifiedStudent.schoolId,
+          grade: verifiedStudent.grade, class: verifiedStudent.class,
+          number: verifiedStudent.number, name: verifiedStudent.name
+        }));
+        setMsg(msgEl, '가입이 완료되었습니다! 잠시 후 이동합니다.', 'success');
+        setTimeout(() => location.href = 'home.html', 1400);
+      } catch(e) {
+        setMsg(msgEl, '오류가 발생했습니다.', 'error');
+      }
+    };
+
+    function setMsg(el, text, type) {
+      el.innerHTML = text ? `<div class="msg ${type}">${text}</div>` : '';
+    }
+
+    loadSchools();
+  </script>
+</body>
+</html>
